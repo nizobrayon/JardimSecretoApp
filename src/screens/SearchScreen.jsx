@@ -1,89 +1,122 @@
-import { useState } from "react";
-import {View, Text, TextInput, StyleSheet, TouchableOpacity, FlatList, } from "react-native";
+
+import { useState, useEffect } from "react";
+import {
+  View,
+  Text,
+  TextInput,
+  StyleSheet,
+  TouchableOpacity,
+  FlatList,
+  ActivityIndicator,
+} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import api from "../services/api"; // Ajuste o caminho se necessário
 
 export default function SearchScreen() {
   const [pesquisa, setPesquisa] = useState("");
+  const [plantas, setPlantas] = useState([]);
+  const [carregando, setCarregando] = useState(true);
 
-  const plantas = [
-    {
-      id: 1,
-      nome: "Rosa do Deserto",
-      valor: "R$ 15,00",
-    },
-    {
-      id: 2,
-      nome: "Girassol",
-      valor: "R$ 20,00",
-    },
-    {
-      id: 3,
-      nome: "Orquídea",
-      valor: "R$ 35,00",
-    },
-  ];
+  // Busca todas as plantas cadastradas
+  async function buscarTodasPlantas() {
+    try {
+      const response = await api.get("/plants");
+      setPlantas(response.data);
+    } catch (error) {
+      console.error("Erro ao buscar plantas:", error);
+      setPlantas([]);
+    } finally {
+      setCarregando(false);
+    }
+  }
 
-  const plantasFiltradas = plantas.filter((planta) =>
-    planta.nome.toLowerCase().includes(pesquisa.toLowerCase())
-  );
+  // Pesquisa plantas pelo nome
+  async function pesquisarPlantas(valor) {
+    setCarregando(true);
+
+    try {
+      const response = await api.get("/plants/search", {
+        params: { nome: valor },
+      });
+
+      setPlantas(response.data);
+    } catch (error) {
+      console.error("Erro ao pesquisar plantas:", error);
+      setPlantas([]);
+    } finally {
+      setCarregando(false);
+    }
+  }
+
+  // Atualiza a lista conforme o usuário digita
+  useEffect(() => {
+    if (pesquisa.trim() === "") {
+      buscarTodasPlantas();
+    } else {
+      pesquisarPlantas(pesquisa.trim());
+    }
+  }, [pesquisa]);
 
   return (
     <View style={styles.container}>
-
       <Text style={styles.title}>Pesquisar Plantas</Text>
 
       <View style={styles.searchContainer}>
         <TextInput
           style={styles.input}
-          placeholder="Pesquise"
+          placeholder="Pesquise uma planta"
           placeholderTextColor="#777"
           value={pesquisa}
           onChangeText={setPesquisa}
         />
 
-        <Ionicons
-          name="search"
-          size={20}
-          color="#355C32"
-        />
+        <Ionicons name="search" size={20} color="#355C32" />
       </View>
 
       <Text style={styles.subtitle}>
         Encontre a planta que você procura
       </Text>
 
-      <FlatList
-        data={plantasFiltradas}
-        keyExtractor={(item) => item.id.toString()}
-        showsVerticalScrollIndicator={false}
-        ListEmptyComponent={
-          <Text style={styles.emptyText}>
-            Nenhuma planta encontrada.
-          </Text>
-        }
-        renderItem={({ item }) => (
-          <View style={styles.plantaCard}>
+      {carregando ? (
+        <ActivityIndicator size="large" color="#355C32" />
+      ) : (
+        <FlatList
+          data={plantas}
+          keyExtractor={(item, index) =>
+            String(item.id ?? item.id_plant ?? index)
+          }
+          showsVerticalScrollIndicator={false}
+          ListEmptyComponent={
+            <Text style={styles.emptyText}>
+              Nenhuma planta encontrada.
+            </Text>
+          }
+          renderItem={({ item }) => (
+            <View style={styles.plantaCard}>
+              <View style={styles.plantaInfo}>
+                <Text style={styles.plantaNome}>
+                  {item.nome}
+                </Text>
 
-            <View>
-              <Text style={styles.plantaNome}>
-                {item.nome}
-              </Text>
+                <Text style={styles.plantaValor}>
+                  {item.valor != null
+                    ? `R$ ${item.valor}`
+                    : "Valor não informado"}
+                </Text>
+              </View>
 
-              <Text style={styles.plantaValor}>
-                {item.valor}
-              </Text>
+              <TouchableOpacity
+                style={styles.button}
+                onPress={() =>
+                  console.log("Planta selecionada:", item)
+                }
+              >
+                <Text style={styles.buttonText}>Ver</Text>
+              </TouchableOpacity>
             </View>
-
-            <TouchableOpacity style={styles.button}>
-              <Text style={styles.buttonText}>
-                Ver
-              </Text>
-            </TouchableOpacity>
-
-          </View>
-        )}
-      />
-
+          )}
+        />
+      )}
     </View>
   );
 }
@@ -106,7 +139,7 @@ const styles = StyleSheet.create({
   searchContainer: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#d9e2d5",
+    backgroundColor: "#D9E2D5",
     borderRadius: 30,
     paddingHorizontal: 15,
     height: 50,
@@ -132,12 +165,15 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 15,
     marginBottom: 12,
-
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-
     elevation: 2,
+  },
+
+  plantaInfo: {
+    flex: 1,
+    marginRight: 10,
   },
 
   plantaNome: {
